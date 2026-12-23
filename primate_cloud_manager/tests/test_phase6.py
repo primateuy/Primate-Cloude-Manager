@@ -368,6 +368,20 @@ class TestDeployment(TransactionCase):
         self.assertNotIn("GIT_ASKPASS", pub)      # público: sin askpass
         self.assertIn("git clone", pub)
 
+    def test_addon_clone_script_parcial(self):
+        # Clone parcial (hallazgo abastecimientos 23-dic): sin blobs
+        # históricos (enterprise no entra ni en disco ni en timeout) pero
+        # con la historia completa (deploys/reverts por commit intactos).
+        Ec2 = self.env["primate.cloud.ec2.instance"]
+        script = Ec2._build_addon_clone_script(
+            "https://github.com/o/r.git", "/p", "19.0")
+        self.assertIn("--filter=blob:none", script)
+        self.assertIn("--branch 19.0", script)
+        sin_rama = Ec2._build_addon_clone_script(
+            "https://github.com/o/r.git", "/p", None)
+        self.assertIn("--filter=blob:none", sin_rama)
+        self.assertNotIn("--branch", sin_rama)
+
     def test_config_internal_keys_permite_addons_path(self):
         inst = self.instance
         with self.assertRaises(UserError):

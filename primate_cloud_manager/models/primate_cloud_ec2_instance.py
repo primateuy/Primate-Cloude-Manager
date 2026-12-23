@@ -1464,7 +1464,13 @@ class PrimateCloudEc2Instance(models.Model):
         URL/git-config/argv), con trap que lo borra pase lo que pase.
         ``addons_dir`` = el dir de LA instancia (R4-B2)."""
         qpath, qurl = shlex.quote(path), shlex.quote(url)
-        branch = ("--branch %s " % shlex.quote(ref)) if ref else ""
+        # Clone PARCIAL (--filter=blob:none): historia completa (pull /
+        # checkout de rama / revert por commit siguen andando; los blobs
+        # faltantes se bajan a demanda) pero sin los blobs históricos — un
+        # repo como enterprise 19.0 pasa de ~10 GB a ~2 GB y entra en disco
+        # y en el timeout (hallazgo del montaje de abastecimientos, 23-dic).
+        branch = "--filter=blob:none "
+        branch += ("--branch %s " % shlex.quote(ref)) if ref else ""
         # El clone corre como «odoo» (el dueño con el que después se opera:
         # git rechaza repos de otro dueño — «dubious ownership»).
         lines = ["set -e",
@@ -1501,7 +1507,9 @@ class PrimateCloudEc2Instance(models.Model):
             addons_dir=target.addons_dir or CUSTOM_ADDONS_DIR)
         out = self._get_ssm_service().run_script(
             self.aws_instance_id, script, region=self.region,
-            comment="pcm addon clone", timeout=180, agent_timeout=60,
+            # 1800 y no 180: un repo grande (enterprise) tarda minutos aún
+            # con clone parcial (hallazgo del montaje de abastecimientos).
+            comment="pcm addon clone", timeout=1800, agent_timeout=60,
             check=False)   # el éxito se mide por el centinela PCM_CLONE:ok
         return "PCM_CLONE:ok" in (out.get("stdout") or "")
 
